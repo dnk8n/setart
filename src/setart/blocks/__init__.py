@@ -7,6 +7,6 @@ Put code here when it is useful to more than one album. Album-specific ideas liv
 the album's own folder until a second album wants them.
 """
 
-from . import color, composite, field, grid, noise, post, shapes
+from . import color, composite, field, grid, lettering, noise, post, shapes
 
-__all__ = ["color", "composite", "field", "grid", "noise", "post", "shapes"]
+__all__ = ["color", "composite", "field", "grid", "lettering", "noise", "post", "shapes"]

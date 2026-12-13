@@ -41,7 +41,7 @@ in `albums/summer_haze/brief.md`.
 ```
 src/setart/
   core/        contracts: Template, RenderContext, Seeds, Artefact, exporters, loader
-  blocks/      reusable building blocks: noise, colour, compositing, shapes, post effects
+  blocks/      reusable building blocks: noise, colour, compositing, shapes, lettering, post effects
   cli.py       setart list | info | new | render
 albums/
   kosi_bay_friends/   one folder per album: bespoke code, palette and brief
@@ -51,7 +51,10 @@ docs/          CONTRIBUTING.md: how humans and AI extend the framework
 
 * **Core** is small and stable. It defines what a template is and how output is written.
 * **Blocks** are generic tools any album can use. Code moves here once two albums need it.
-* **Albums** hold everything specific to one cover.
+* **Albums** hold everything specific to one cover (or logo).
+
+Text is drawn by code too: `blocks.lettering` sets glyphs that are signed distance
+functions written in Python, so letters can be filled, outlined, warped or embossed.
 
 A template returns a list of artefacts. Each artefact is PNG, JPG or GIF, still or
 animated, at any size; how many and which is up to the template.
@@ -71,6 +74,7 @@ manifest records the environment alongside each hash.
 | Album | Description |
 | --- | --- |
 | [kosi_bay_friends](albums/kosi_bay_friends/brief.md) | Psychedelic abstract dusk over Kosi Bay; four city sound waves. SoundCloud cover. |
+| [pumpernickl_logo](albums/pumpernickl_logo/brief.md) | 1:1 logos for the artist Pumpernickl, after a pack of pumpernickel bread: three finals plus the earlier rounds. |
 
 ## License
 
