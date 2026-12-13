@@ -11,7 +11,7 @@ from dataclasses import dataclass
 import numpy as np
 from PIL import Image
 
-from setart import Artefact, RenderContext, Template
+from setart import TARGETS, Artefact, RenderContext, Template
 from setart.core.export import to_uint8
 
 from . import (
@@ -44,6 +44,7 @@ class Params:
     transparent: bool = True  # also an RGBA cut-out of logos with a shape, e.g. the label
     sheet: bool = True  # also a contact sheet when rendering more than one logo
     sheet_tile: int = 640  # side of each logo on the sheet
+    target: str = ""  # a platform from setart's TARGETS, e.g. bandcamp; sets size and format
 
 
 def contact_sheet(tiles: list[np.ndarray], tile: int, gap: int) -> np.ndarray:
@@ -67,7 +68,15 @@ class PumpernicklLogo(Template):
 
     def render(self, ctx: RenderContext) -> list[Artefact]:
         p = ctx.params
-        w, h = ctx.size(p.size, p.size)
+        side, fmt, opts = p.size, "png", {}
+        if p.target:
+            if p.target not in TARGETS:
+                raise ValueError(f"no target {p.target!r}; choose from {sorted(TARGETS)}")
+            target = TARGETS[p.target]
+            if target.width != target.height:
+                raise ValueError(f"target {target.name} is not square")
+            side, fmt, opts = target.width, target.format, target.options
+        w, h = ctx.size(side, side)
         out, tiles = [], []
         for n in p.designs:
             if n not in DESIGNS:
@@ -76,8 +85,8 @@ class PumpernicklLogo(Template):
             result = draw(ctx.seeds.child(slug), w, h, p)
             img, alpha = result if isinstance(result, tuple) else (result, None)
             img = np.clip(img, 0.0, 1.0)
-            out.append(Artefact.still(f"{n}-{slug}", img, format="png"))
-            if alpha is not None and p.transparent:
+            out.append(Artefact.still(f"{n}-{slug}", img, format=fmt, **opts))
+            if alpha is not None and p.transparent and fmt == "png":
                 cut = np.dstack([img, np.clip(alpha, 0.0, 1.0)])
                 out.append(Artefact.still(f"{n}-{slug}-transparent", cut, format="png"))
             tiles.append(img)

@@ -32,6 +32,17 @@ SOUNDCLOUD = Target(
     notes="Square cover art, 3000x3000 JPEG under 2MB.",
 )
 
+BANDCAMP = Target(
+    name="bandcamp",
+    width=3000,
+    height=3000,
+    format="jpg",
+    # Bandcamp asks for square album art of at least 1400x1400 ("bigger is better"), and
+    # its artist photo upload takes files of up to 5MB. 3000x3000 under 5MB suits both.
+    options={"quality": 95, "min_quality": 80, "max_bytes": 5 * 1000 * 1000},
+    notes="Square art for a Bandcamp artist photo or album cover, 3000x3000 JPEG under 5MB.",
+)
+
 SQUARE_PREVIEW = Target(name="preview", width=800, height=800, format="png")
 
-TARGETS: dict[str, Target] = {t.name: t for t in (SOUNDCLOUD, SQUARE_PREVIEW)}
+TARGETS: dict[str, Target] = {t.name: t for t in (SOUNDCLOUD, BANDCAMP, SQUARE_PREVIEW)}
