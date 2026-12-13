@@ -71,6 +71,9 @@ asked for one more, wild design from everything so far:
 * `6-etikett-transparent.png`: the label cut out on a transparent background
   (`--set transparent=false` to skip it).
 * `sheet.jpg`: all rendered logos on one contact sheet, for review.
+* With `--set target=bandcamp`: the logos as 3000 x 3000 JPEGs under 5MB, for a Bandcamp
+  artist photo (uploads up to 5MB) or album cover (square, at least 1400 x 1400). There is
+  no cut-out, since a JPEG has no transparency.
 
 ## Rendering
 
@@ -81,6 +84,7 @@ uv run setart render pumpernickl-logo --set designs=6,7    # the round-2 drafts
 uv run setart render pumpernickl-logo --scale 0.25         # quick previews
 uv run setart render pumpernickl-logo --set designs=2,5    # only some of them
 uv run setart render pumpernickl-logo --set size=1000      # e.g. avatar size
+uv run setart render pumpernickl-logo --set target=bandcamp  # JPEGs under 5MB for Bandcamp
 ```
 
 The seed only changes the hand-made details (hedges, foil creases, how the contours

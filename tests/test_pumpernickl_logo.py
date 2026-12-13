@@ -57,6 +57,24 @@ def test_round_two_drafts():
     ]
 
 
+def test_bandcamp_target_gives_jpegs_under_its_limit():
+    arts, _ = render(TEMPLATE, 1, {"target": "bandcamp"}, scale=0.04)
+    assert [f"{a.name}.{a.format}" for a in arts] == [
+        "3-sauerteig.jpg",
+        "6-etikett.jpg",
+        "8-scheunenfete.jpg",
+        "sheet.jpg",
+    ]  # no cut-out: a JPEG has no transparency
+    for art in arts[:3]:
+        assert art.size == (120, 120)
+        assert art.options["max_bytes"] == 5 * 1000 * 1000
+
+
+def test_unknown_target_is_refused():
+    with pytest.raises(ValueError, match="no target"):
+        render(TEMPLATE, 1, {"target": "myspace", "designs": "3"}, scale=0.04)
+
+
 def test_barcode_wave_keeps_every_bar_across_the_scan_band():
     """The waveform barcode must still read as the plain code along its middle line."""
     xs = np.linspace(-0.5, 0.5, 4001, dtype=np.float32)
