@@ -2,6 +2,7 @@
 
 ``Perlin`` is classic 2D gradient noise; :func:`fbm` layers octaves; :func:`domain_warp`
 feeds noise into its own coordinates, the core trick behind fluid, psychedelic marbling.
+:class:`Cellular` is Worley noise: flat cells with sharp borders, for facets and cracks.
 """
 
 from __future__ import annotations
@@ -109,3 +110,44 @@ def domain_warp(
         wx, wy = fx(qx, qy), fy(qx, qy)
     value = final(px + strength * 4.0 * wx, py + strength * 4.0 * wy)
     return value, (wx, wy)
+
+
+class Cellular:
+    """Cellular (Worley / Voronoi) noise: one feature point jittered inside each unit cell.
+
+    Calling it returns ``(f1, f2, cell)``: the distance to the nearest and second-nearest
+    feature points, and an integer id in ``[0, table_size)`` for the nearest point's cell.
+    Use ``cell`` to look up per-cell attributes, e.g. ``tilt = table[cell]``, to get flat
+    facets (crumpled foil, cracked glaze); ``f2 - f1`` is small along the cell borders.
+    """
+
+    def __init__(self, rng: np.random.Generator, jitter: float = 1.0, table_size: int = 256):
+        self.n = table_size
+        perm = rng.permutation(table_size).astype(np.int64)
+        self.perm = np.concatenate([perm, perm])
+        self.jx = (0.5 + jitter * (rng.random(table_size) - 0.5)).astype(np.float32)
+        self.jy = (0.5 + jitter * (rng.random(table_size) - 0.5)).astype(np.float32)
+
+    def __call__(self, x: np.ndarray, y: np.ndarray):
+        x = np.asarray(x, dtype=np.float32)
+        y = np.asarray(y, dtype=np.float32)
+        x0 = np.floor(x)
+        y0 = np.floor(y)
+        fx, fy = x - x0, y - y0
+        xi = x0.astype(np.int64)
+        yi = y0.astype(np.int64)
+        mask = self.n - 1
+        f1 = np.full(x.shape, np.inf, dtype=np.float32)
+        f2 = np.full(x.shape, np.inf, dtype=np.float32)
+        cell = np.zeros(x.shape, dtype=np.int64)
+        for oy in (-1, 0, 1):
+            for ox in (-1, 0, 1):
+                h = self.perm[self.perm[(xi + ox) & mask] + ((yi + oy) & mask)]
+                dx = ox + self.jx[h] - fx
+                dy = oy + self.jy[h] - fy
+                d = dx * dx + dy * dy
+                closer = d < f1
+                f2 = np.where(closer, f1, np.minimum(f2, d))
+                cell = np.where(closer, h, cell)
+                f1 = np.where(closer, d, f1)
+        return np.sqrt(f1), np.sqrt(f2), cell

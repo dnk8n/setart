@@ -19,6 +19,11 @@ def centered(width: int, height: int) -> tuple[np.ndarray, np.ndarray]:
     return (u - 0.5) * 2 * width / s, (v - 0.5) * 2 * height / s
 
 
+def pixel_size(width: int, height: int) -> float:
+    """Size of one pixel in :func:`centered` units, e.g. for anti-aliasing edges."""
+    return 2.0 / min(width, height)
+
+
 def polar(x: np.ndarray, y: np.ndarray, cx: float = 0.0, cy: float = 0.0):
     """(radius, angle) about a centre."""
     dx, dy = x - cx, y - cy

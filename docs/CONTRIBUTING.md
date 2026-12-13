@@ -46,6 +46,16 @@ Conventions: images are `(H, W, 3)` `float32` in `[0, 1]`; scalar fields are `(H
 6. Render full size and check the platform constraints (e.g. SoundCloud: 2MB JPEG).
 7. Run `uv run pytest` and `uv run ruff check .`. New albums are tested automatically.
 
+## Text without font files
+
+Fonts are assets, so setart has none. Draw letters as signed distance functions with
+`blocks.shapes` (boxes, polygons, arcs, strokes) and set them with `blocks.lettering`
+(`line` for straight text, `arc` for text round a circle, `sdf` to evaluate it). Only
+draw the glyphs a design needs; `albums/pumpernickl_logo/letters.py` has three
+alphabets to copy from. Pass `margin` to `lettering.sdf` unless an effect needs distances
+far from the ink: it is much faster. Declare each glyph's `width`, `top` and `bottom` so
+they contain all of its ink; the album tests check this.
+
 ## Checklist before opening a pull request
 
 - [ ] `uv run pytest -q` passes, including the cross-process determinism test.
