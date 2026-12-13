@@ -12,6 +12,7 @@ WHEAT = hex_rgb("#e9b65a")
 GREEN = hex_rgb("#3e9a55")  # the shrubs
 GREEN_DARK = hex_rgb("#1f6337")
 GREEN_LIGHT = hex_rgb("#86c77f")
+LEAF = hex_rgb("#5b9e5b")  # softer, printed hedge green
 RYE = hex_rgb("#2b1c14")  # the bread itself
 RYE_DARK = hex_rgb("#170f0b")
 RYE_CRUMB = hex_rgb("#5a3a25")

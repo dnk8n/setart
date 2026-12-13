@@ -12,6 +12,7 @@ from .conftest import ALBUMS
 TEMPLATE = loader.load("pumpernickl_logo", ALBUMS)
 code128 = importlib.import_module("setart_albums.pumpernickl_logo.code128")
 letters = importlib.import_module("setart_albums.pumpernickl_logo.letters")
+motifs = importlib.import_module("setart_albums.pumpernickl_logo.motifs")
 
 
 def test_renders_five_square_logos_and_a_sheet():
@@ -32,6 +33,33 @@ def test_renders_five_square_logos_and_a_sheet():
 def test_one_design_at_a_time():
     arts, _ = render(TEMPLATE, 1, {"designs": "2"}, scale=0.04)
     assert [a.name for a in arts] == ["2-fachwerk"]
+
+
+def test_round_two_drafts():
+    arts, _ = render(TEMPLATE, 1, {"designs": "6,7"}, scale=0.04)
+    assert [f"{a.name}.{a.format}" for a in arts] == [
+        "6-etikett.png",
+        "7-teigplatte.png",
+        "sheet.jpg",
+    ]
+
+
+def test_barcode_wave_keeps_every_bar_across_the_scan_band():
+    """The waveform barcode must still read as the plain code along its middle line."""
+    xs = np.linspace(-0.5, 0.5, 4001, dtype=np.float32)
+    ys = np.linspace(-0.12, 0.12, 241, dtype=np.float32)
+    x, y = np.meshgrid(xs, ys)
+    px = float(xs[1] - xs[0])
+    rng = np.random.default_rng(0)
+    width = 0.8
+    mask = motifs.barcode_wave(rng, x, y, px, letters.NAME, 0.0, 0.0, width, 0.2, 0.04)
+    mods = code128.modules(letters.NAME)
+    m = width / len(mods)
+    for band_y in (-0.015, 0.0, 0.015):
+        row = mask[int(np.argmin(np.abs(ys - band_y)))]
+        centres = -width / 2 + (np.arange(len(mods)) + 0.5) * m
+        sampled = row[np.searchsorted(xs, centres)] > 0.5
+        assert sampled.tolist() == mods
 
 
 def test_name_is_spelt_without_the_second_e():

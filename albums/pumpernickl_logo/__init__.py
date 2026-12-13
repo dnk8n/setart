@@ -1,6 +1,7 @@
-"""Pumpernickl: five square logos for the artist, after a pack of Westphalian rye bread.
+"""Pumpernickl: square logos for the artist, after a pack of Westphalian rye bread.
 
-See brief.md. The name is misspelt on purpose.
+Designs 1-5 are round 1; 6 and 7 are the round-2 drafts. See brief.md. The name is
+misspelt on purpose.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from PIL import Image
 from setart import Artefact, RenderContext, Template
 from setart.core.export import to_uint8
 
-from . import alufolie, fachwerk, hofplatte, sauerteig, strichcode
+from . import alufolie, etikett, fachwerk, hofplatte, sauerteig, strichcode, teigplatte
 
 DESIGNS = {
     1: ("hofplatte", hofplatte.render),
@@ -21,6 +22,8 @@ DESIGNS = {
     3: ("sauerteig", sauerteig.render),
     4: ("alufolie", alufolie.render),
     5: ("strichcode", strichcode.render),
+    6: ("etikett", etikett.render),
+    7: ("teigplatte", teigplatte.render),
 }
 
 
@@ -47,8 +50,8 @@ def contact_sheet(tiles: list[np.ndarray], tile: int, gap: int) -> np.ndarray:
 
 class PumpernicklLogo(Template):
     name = "pumpernickl-logo"
-    version = "1"
-    description = "Five 1:1 logos for Pumpernickl, after a pack of Westphalian pumpernickel."
+    version = "2"
+    description = "1:1 logos for Pumpernickl, after a pack of Westphalian pumpernickel."
     Params = Params
 
     def render(self, ctx: RenderContext) -> list[Artefact]:

@@ -52,6 +52,19 @@ def test_box_and_polygon_agree_and_are_exact():
     assert np.allclose(p, p_rev, atol=1e-6)
 
 
+def test_rounded_box_is_exact():
+    from setart.blocks import shapes
+
+    x = np.array([0.0, 2.0, 0.0, 1.0 + 0.5 / np.sqrt(2) + 0.1 / np.sqrt(2)], dtype=np.float32)
+    y = np.array([0.0, 0.0, 1.5, 1.0 + 0.5 / np.sqrt(2) + 0.1 / np.sqrt(2)], dtype=np.float32)
+    # Half sizes 1.5 x 1.5 with corners of radius 0.5: corner centres at (1, 1).
+    d = shapes.rounded_box(x, y, 0, 0, 1.5, 1.5, 0.5)
+    assert np.allclose(d, [-1.5, 0.5, 0.0, 0.1], atol=1e-6)
+    assert np.allclose(
+        shapes.rounded_box(x, y, 0, 0, 1.5, 1.5, 0.0), shapes.box(x, y, -1.5, -1.5, 1.5, 1.5)
+    )
+
+
 def test_segment_arc_and_oriented_box():
     from setart.blocks import shapes
 

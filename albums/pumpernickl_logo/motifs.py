@@ -301,3 +301,248 @@ def shade_metal(sx: np.ndarray, sy: np.ndarray, tint=(1.0, 1.0, 1.0)) -> np.ndar
     out = v[..., None] * np.asarray(tint, dtype=np.float32)
     cool = np.asarray((0.96, 0.98, 1.02), dtype=np.float32)
     return np.clip(out * cool, 0, 1).astype(np.float32)
+
+
+# -- round 2: the pack's farmhouse, round hedges, a cartoon record, a barcode wave -----
+
+
+def window(x, y, x0: float, y0: float, x1: float, y1: float) -> tuple[slice, slice]:
+    """Row and column slices of the regular grid (x, y) that cover the box (x0, y0)-(x1, y1),
+    so a small motif can be computed on its own patch rather than the whole image."""
+    xs, ys = x[0], y[:, 0]
+    c0 = max(int(np.searchsorted(xs, x0)) - 1, 0)
+    c1 = int(np.searchsorted(xs, x1, side="right")) + 1
+    r0 = max(int(np.searchsorted(ys, y0)) - 1, 0)
+    r1 = int(np.searchsorted(ys, y1, side="right")) + 1
+    return slice(r0, r1), slice(c0, c1)
+
+
+def hallenhaus(img, x, y, px, cx, ground, width, *, walls=pal.CREAM, beams=pal.BLACK, halo=None):
+    """The farmhouse on the pack, more faithfully: a Low German hall house seen gable-on,
+    its wide, low roof reaching nearly to the ground, the whole gable a grid of
+    half-timbered panels clipped by the roof, a big barn door with a shallow arch and a
+    cross, four-pane windows either side and a post on the ridge. ``width`` is the span
+    of the roof; the house is 0.4 of that tall. ``halo`` is an optional (colour, width)
+    keyline around it."""
+    W = width
+    H, eave, over = 0.40 * W, 0.095 * W, 0.055 * W
+    timber = 0.0135 * W
+    slope = (H - eave) / (W / 2)
+    roof_v = 0.034 * W * float(np.hypot(1.0, slope))  # the roof band, measured vertically
+    apex = ground - H
+    wx0, wx1 = cx - W / 2 + over, cx + W / 2 - over
+    post_w, post_h = 0.012 * W, 0.036 * W
+    pad = 0.05 * W
+    rows, cols = window(x, y, cx - W / 2 - pad, apex - post_h - pad, cx + W / 2 + pad, ground + pad)
+    X, Y, sub = x[rows, cols], y[rows, cols], img[rows, cols]
+
+    silhouette = S.union(
+        S.polygon(X, Y, [(cx - W / 2, ground - eave), (cx, apex), (cx + W / 2, ground - eave)]),
+        S.box(X, Y, wx0, ground - eave - timber, wx1, ground),
+        S.box(X, Y, cx - post_w, apex - post_h, cx + post_w, apex + 0.02 * W),
+    )
+    if halo is not None:
+        halo_rgb, halo_w = halo
+        paint(sub, S.fill(np.maximum(silhouette - halo_w, Y - ground), px), halo_rgb)
+    paint(sub, S.fill(silhouette, px), beams)
+
+    # Panels on a grid, clipped under the roof band, the barn door left dark.
+    inner_apex = apex + roof_v
+    xl, xr = wx0 + timber, wx1 - timber
+
+    def under_roof(u, v):
+        return (v >= inner_apex + np.abs(u - cx) * slope) & (u >= xl) & (u <= xr)
+
+    inner = S.polygon(
+        X,
+        Y,
+        [
+            (xl, ground - timber),
+            (xl, inner_apex + (cx - xl) * slope),
+            (cx, inner_apex),
+            (xr, inner_apex + (xr - cx) * slope),
+            (xr, ground - timber),
+        ],
+    )
+    ncols = 10
+    pitch_x = (wx1 - wx0) / ncols
+    pitch_y = 0.071 * W
+    nrows = int(np.ceil((H - roof_v) / pitch_y))
+    door_cols = (ncols // 2 - 1, ncols // 2)
+    door_x0 = wx0 + door_cols[0] * pitch_x + timber / 2
+    door_x1 = wx0 + (door_cols[1] + 1) * pitch_x - timber / 2
+    door_top = ground - 2 * pitch_y + timber / 2
+    chord = (door_x1 - door_x0) / 2
+    sag = 0.4 * pitch_y
+    arch_r = (chord * chord + sag * sag) / (2 * sag)
+    door = S.union(
+        S.box(X, Y, door_x0, door_top, door_x1, ground),
+        S.intersect(S.circle(X, Y, cx, door_top - sag + arch_r, arch_r), Y - door_top),
+    )
+    windows = {(2, 1), (ncols - 3, 1)}
+    panels = np.full(X.shape, np.inf, dtype=np.float32)
+    for j in range(nrows):
+        y1 = ground - j * pitch_y - timber / 2
+        y0 = y1 - pitch_y + timber
+        for i in range(ncols):
+            if j < 2 and i in door_cols:
+                continue
+            x0 = wx0 + i * pitch_x + timber / 2
+            x1 = x0 + pitch_x - timber
+            u, v = np.meshgrid(np.linspace(x0, x1, 9), np.linspace(y0, y1, 9))
+            if under_roof(u, v).mean() < 0.3:
+                continue  # leave slivers under the roof dark
+            if (i, j) in windows:
+                mx, my, g = (x0 + x1) / 2, (y0 + y1) / 2, timber * 0.4
+                for a0, a1 in ((x0, mx - g), (mx + g, x1)):
+                    for b0, b1 in ((y0, my - g), (my + g, y1)):
+                        panels = np.minimum(panels, S.box(X, Y, a0, b0, a1, b1))
+                continue
+            panels = np.minimum(panels, S.box(X, Y, x0, y0, x1, y1))
+    paint(sub, S.fill(S.intersect(panels, inner, timber - door), px), walls)
+
+    # The cross of the barn door's leaves.
+    bar = 0.0085 * W
+    cross_y = door_top + 0.3 * pitch_y
+    cross = S.union(
+        S.box(X, Y, cx - bar / 2, door_top - sag * 0.7, cx + bar / 2, ground - timber * 0.6),
+        S.box(
+            X,
+            Y,
+            door_x0 + chord * 0.12,
+            cross_y - bar / 2,
+            door_x1 - chord * 0.12,
+            cross_y + bar / 2,
+        ),
+    )
+    paint(sub, S.fill(cross, px), walls)
+    return img
+
+
+def cloud_sdf(rng, x, y, cx, ground, width, height, bump):
+    """SDF of a clump of foliage on ``ground``: a dome ``width`` by ``height`` whose rim is
+    a string of round bumps about ``bump`` in radius."""
+    a, b = width / 2, height
+    n = max(4, int(round(np.pi * (a + b) / 2 / (bump * 1.45))))
+    d = S.box(x, y, cx - a * 0.75, ground - b * 0.5, cx + a * 0.75, ground)
+    d = np.minimum(d, S.circle(x, y, cx, ground - b * 0.42, min(a, b) * 0.6))
+    for i in range(n):
+        th = np.pi * (i + rng.uniform(0.3, 0.7)) / n
+        r = bump * rng.uniform(0.75, 1.3) * (0.8 + 0.3 * np.sin(th))
+        bx = cx - np.cos(th) * (a - r)
+        by = ground - np.sin(th) * (b - r)
+        d = np.minimum(d, S.circle(x, y, bx, by, r))
+    return d
+
+
+def hedge(
+    img, rng, x, y, px, x0, x1, ground, height, *, line, fill_rgb=pal.LEAF, line_rgb=pal.BLACK
+):
+    """A hedge on ``ground`` between ``x0`` and ``x1``, after the printed cartoon bushes
+    Dean liked: overlapping clumps with bumpy rims inside one heavy black silhouette, the
+    green inset from it and parted between clumps by thin dark creases."""
+    width = x1 - x0
+    rows, cols = window(
+        x, y, x0 - height * 0.1, ground - height * 1.1, x1 + height * 0.1, ground + line
+    )
+    X, Y, sub = x[rows, cols], y[rows, cols], img[rows, cols]
+    # A tall clump behind, lower ones in front of it at either end.
+    t = rng.uniform(0.42, 0.58)
+    clumps = [
+        (x0 + t * width, width * 0.7, height),
+        (x0 + width * 0.24, width * 0.48, height * rng.uniform(0.55, 0.7)),
+        (x0 + width * 0.78, width * 0.44, height * rng.uniform(0.5, 0.65)),
+    ]
+    bump = height * 0.15
+    sdfs = [cloud_sdf(rng, X, Y, cx, ground, cw, ch, bump) for cx, cw, ch in clumps]
+    below = Y - ground
+    # The black spreads a little beyond the bumps and the green shrinks inside each one,
+    # so the outline is smooth outside and notched inside.
+    paint(sub, S.fill(np.maximum(S.union(*sdfs) - line * 0.35, below), px), line_rgb)
+    crease_w = line * 0.6
+    earlier = None
+    for d, (_, _, ch) in zip(sdfs, clumps, strict=True):
+        g = np.maximum(d + line * 0.65, below + line * 0.5)
+        paint(sub, S.fill(g, px), fill_rgb)
+        if earlier is not None:
+            # Only the top of a front clump shows as a crease over the clump behind it.
+            top = Y - (ground - ch * 0.5)
+            crease = np.maximum(np.abs(g) - crease_w / 2, np.maximum(earlier, top))
+            paint(sub, S.fill(crease, px), line_rgb)
+        earlier = g if earlier is None else np.minimum(earlier, g)
+    return img
+
+
+def vinyl(
+    img,
+    rng,
+    x,
+    y,
+    px,
+    cx,
+    cy,
+    r,
+    *,
+    label_r,
+    label_rgb=pal.CREAM,
+    shine_rgb=pal.CREAM,
+    rings=8,
+    above=None,
+):
+    """A cartoon record: a black disc whose grooves catch the light as cream arcs in two
+    sectors either side of the top, tapering away at their ends, a big label and a
+    spindle hole. With ``above`` set only the part above that y is drawn, so the record
+    can rise from behind something."""
+    rows, cols = window(x, y, cx - r, cy - r, cx + r, cy + r)
+    X, Y, sub = x[rows, cols], y[rows, cols], img[rows, cols]
+    show = 1.0 if above is None else S.fill(Y - above, px)
+    dx, dy = X - cx, Y - cy
+    rad = np.hypot(dx, dy)
+    ang = np.arctan2(dy, dx)  # image coordinates: -pi/2 is straight up
+    paint(sub, S.fill(rad - r, px) * show, pal.BLACK)
+
+    r0, r1 = label_r * 1.2, r * 0.92
+    pitch = (r1 - r0) / max(rings - 1, 1)
+    k = np.clip(np.round((rad - r0) / pitch), 0, rings - 1).astype(np.int64)
+    dist = np.abs(rad - (r0 + k * pitch))
+    centre = rng.uniform(0.5, 0.8, rings)  # each groove's bright spot, radians from the top
+    spread = rng.uniform(0.32, 0.55, rings) * np.linspace(0.8, 1.15, rings)
+    widths = r * rng.uniform(0.012, 0.022, rings)
+    taper = np.zeros_like(rad)
+    for side in (-1, 1):
+        off = np.mod(ang - (-np.pi / 2 + side * centre[k]) + np.pi, 2 * np.pi) - np.pi
+        taper = np.maximum(taper, np.clip(1 - (off / spread[k]) ** 2, 0, 1))
+    half = widths[k] * 0.5 * np.sqrt(taper)
+    shine = np.clip((half - dist) / px + 0.5, 0, 1) * S.fill(rad - r * 0.97, px)
+    paint(sub, shine * show, shine_rgb)
+    paint(sub, S.fill(rad - label_r, px) * show, label_rgb)
+    paint(sub, S.fill(rad - label_r * 0.13, px) * show, pal.BLACK)
+    return img
+
+
+def barcode_wave(rng, x, y, px, text, cx, cy, width, height, scan):
+    """Coverage mask of a Code 128 barcode of ``text`` whose round-ended bars swell above
+    and below a band like an audio waveform. Every bar covers the middle ``scan`` band,
+    so a scanner reading across it still decodes the text."""
+    from . import code128
+
+    runs = code128.bars(text)
+    total = len(code128.modules(text))
+    m = width / total
+    left = cx - width / 2
+    rows, cols = window(x, y, left - m, cy - height / 2 - m, left + width + m, cy + height / 2 + m)
+    X, Y = x[rows, cols], y[rows, cols]
+    f1, f2 = rng.uniform(2.2, 3.2), rng.uniform(6.0, 9.0)
+    p1, p2 = rng.uniform(0, 2 * np.pi, 2)
+    d = np.full(X.shape, np.inf, dtype=np.float32)
+    for a, wmod in runs:
+        t = (a + wmod / 2) / total
+        env = np.sin(np.pi * t) ** 0.7
+        env *= 0.55 + 0.45 * abs(np.sin(2 * np.pi * f1 * t + p1))
+        env *= (0.8 + 0.2 * np.sin(2 * np.pi * f2 * t + p2)) * rng.uniform(0.85, 1.0)
+        half = scan / 2 + (height / 2 - scan / 2) * float(np.clip(env, 0, 1))
+        bx, rr = left + (a + wmod / 2) * m, wmod * m / 2
+        d = np.minimum(d, S.segment(X, Y, bx, cy - half + rr, bx, cy + half - rr) - rr)
+    out = np.zeros(x.shape, dtype=np.float32)
+    out[rows, cols] = S.fill(d, px)
+    return out

@@ -44,23 +44,10 @@ def wordmark(top_size: float = 0.225, bottom_size: float = 0.30):
     return [lettering.Placed(g.glyph, g.x, g.y + dy, g.size, g.angle, g.slant) for g in placed]
 
 
-def render(seeds: Seeds, w: int, h: int, p) -> np.ndarray:
-    x, y = grid.centered(w, h)
-    text = wordmark()
-
-    # Unwarped distance at low resolution decides how much each place melts.
-    lw, lh = max(48, w // 4), max(48, h // 4)
-    lx, ly = grid.centered(lw, lh)
-    d_low = lettering.sdf(text, lx, ly)
-    melt = field.smoothstep(0.03, 0.9, d_low) * 0.22
-    warp = noise.FBM(seeds.rng("melt"), octaves=4)
-    wx = warp(lx * 1.6, ly * 1.6) * melt
-    wy = warp(ly * 1.6 + 31.7, lx * 1.6 - 11.3) * melt
-    wx, wy = field.resize(wx, w, h), field.resize(wy, w, h)
-
-    d = lettering.sdf(text, x + wx, y + wy)
-    # Contours get wider as they travel out, like dough proving.
-    t = np.where(d > 0, (np.maximum(d, 0) / 0.034) ** 0.8, 0.0).astype(np.float32)
+def contours(d: np.ndarray, pitch: float = 0.034) -> np.ndarray:
+    """Colour bands outside the shape whose distance is ``d``, cycling through BANDS and
+    getting wider as they travel out, like dough proving."""
+    t = np.where(d > 0, (np.maximum(d, 0) / pitch) ** 0.8, 0.0).astype(np.float32)
     k = np.floor(t).astype(np.int64)
     f = t - k
     gy, gx = np.gradient(t)
@@ -69,7 +56,30 @@ def render(seeds: Seeds, w: int, h: int, p) -> np.ndarray:
     pal_arr = np.asarray(BANDS, dtype=np.float32)
     n = len(pal_arr)
     img = pal_arr[k % n] * (1 - edge[..., None]) + pal_arr[(k + 1) % n] * edge[..., None]
-    img = img.astype(np.float32)
+    return img.astype(np.float32)
+
+
+def melt_warp(seeds: Seeds, w: int, h: int, distance, strength: float = 0.22):
+    """Offsets (wx, wy) that melt the contours more the further they are from the shapes.
+    ``distance(x, y)`` is the unwarped distance; it is sampled at low resolution."""
+    lw, lh = max(48, w // 4), max(48, h // 4)
+    lx, ly = grid.centered(lw, lh)
+    melt = field.smoothstep(0.03, 0.9, distance(lx, ly)) * strength
+    warp = noise.FBM(seeds.rng("melt"), octaves=4)
+    wx = warp(lx * 1.6, ly * 1.6) * melt
+    wy = warp(ly * 1.6 + 31.7, lx * 1.6 - 11.3) * melt
+    return field.resize(wx, w, h), field.resize(wy, w, h)
+
+
+def render(seeds: Seeds, w: int, h: int, p) -> np.ndarray:
+    x, y = grid.centered(w, h)
+    text = wordmark()
+
+    # Unwarped distance at low resolution decides how much each place melts.
+    wx, wy = melt_warp(seeds, w, h, lambda lx, ly: lettering.sdf(text, lx, ly))
+
+    d = lettering.sdf(text, x + wx, y + wy)
+    img = contours(d)
 
     # The letters themselves, with the pack's white edge.
     paint(img, S.fill_aa(d - 0.018), pal.WHITE)

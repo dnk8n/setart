@@ -39,6 +39,19 @@ def box(x: np.ndarray, y: np.ndarray, x0: float, y0: float, x1: float, y1: float
     return _f32(outside + inside)
 
 
+def rounded_box(
+    x: np.ndarray, y: np.ndarray, cx: float, cy: float, hx: float, hy: float, radius: float
+) -> np.ndarray:
+    """Exact signed distance to a rectangle centred on (cx, cy) with half sizes (hx, hy)
+    and corners rounded to ``radius`` (clamped to fit)."""
+    r = min(radius, hx, hy)
+    dx = np.abs(x - cx) - (hx - r)
+    dy = np.abs(y - cy) - (hy - r)
+    outside = np.hypot(np.maximum(dx, 0), np.maximum(dy, 0))
+    inside = np.minimum(np.maximum(dx, dy), 0)
+    return _f32(outside + inside - r)
+
+
 def oriented_box(
     x: np.ndarray, y: np.ndarray, ax: float, ay: float, bx: float, by: float, thickness: float
 ) -> np.ndarray:

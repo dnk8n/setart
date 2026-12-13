@@ -22,6 +22,22 @@ The name is **Pumpernickl**, with no second e, on purpose. `letters.NAME` holds 
 | 4 | Alufolie (foil) | The wrapper itself: PUMPER / NICKL as a justified block, embossed up out of crumpled aluminium foil and printed in label orange with a black keyline, casting a soft shadow. | `alufolie.py`, `motifs.foil_slopes` |
 | 5 | Strichcode (barcode) | Minimal and techno: a real Code 128 barcode that scans as PUMPERNICKL, its bars growing into the skyline of farmhouse and shrubs, with the name set underneath like a barcode's human-readable line. | `strichcode.py`, `code128.py` |
 
+## Round 2: two drafts from Dean's feedback
+
+Dean liked, from round 1 and from two reference images he supplied: a weathered label
+look, rounder printed hedges, a livelier record shown only half in frame, Sauerteig (3),
+the farmhouse (but closer still to the pack's) and the barcode as a small part of a
+design rather than the whole of one. He did not like Fachwerk (2) or Alufolie (4).
+
+| # | Name | Idea | Where |
+| --- | --- | --- | --- |
+| 6 | Etikett (label) | A worn, printed label: a record half risen behind "Pumpernickl", the farmhouse redrawn after the pack (wide, low gable, arched barn door with a cross, four-pane windows), lobed hedges, and the barcode as a waveform that still scans. | `etikett.py` |
+| 7 | Teigplatte (dough record) | Sauerteig's melting contours now ripple from the name and from a record half risen over the bottom edge, aged like an old poster. | `teigplatte.py` |
+
+New pieces: `motifs.hallenhaus` (the pack's farmhouse), `motifs.hedge`, `motifs.vinyl`
+(cream groove highlights, can rise from behind a line), `motifs.barcode_wave` and
+`wear.weather` (mottled ink, worn flecks, scratches, creases, grime and grain).
+
 ## Ingredients from the pack
 
 | Pack | In the logos | Where |
@@ -44,7 +60,8 @@ The name is **Pumpernickl**, with no second e, on purpose. `letters.NAME` holds 
 ## Rendering
 
 ```bash
-uv run setart render pumpernickl-logo                      # all five, full size
+uv run setart render pumpernickl-logo                      # round 1, all five, full size
+uv run setart render pumpernickl-logo --set designs=6,7    # the round-2 drafts
 uv run setart render pumpernickl-logo --scale 0.25         # quick previews
 uv run setart render pumpernickl-logo --set designs=2,5    # only some of them
 uv run setart render pumpernickl-logo --set size=1000      # e.g. avatar size

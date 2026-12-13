@@ -292,6 +292,10 @@ def round_lower(weight: float = 0.28, spacing: float = 0.14) -> Font:
     m_cy = 1 - h + o - m_r
     k_w = 0.84
     dot = 0.62 * w
+    cap_w = 0.9
+    cap_r = (asc - h - 0.52) / 2  # bowl from the cap line down to 0.52
+    cap_cy = asc - h - cap_r
+    cap_bx = cap_w - h - cap_r
 
     glyphs = {
         "p": g(
@@ -358,5 +362,14 @@ def round_lower(weight: float = 0.28, spacing: float = 0.14) -> Font:
             top=asc,
         ),
         "l": g(w, Line(h, h, h, asc - h), top=asc),
+        # A capital for "Pumpernickl": ascender height, bowl down to just above the middle.
+        "P": g(
+            cap_w,
+            Line(h, h, h, asc - h),
+            Line(h, asc - h, cap_bx, asc - h),
+            Arc(cap_bx, cap_cy, cap_r, -pi / 2, pi / 2),
+            Line(cap_bx, cap_cy - cap_r, h, cap_cy - cap_r),
+            top=asc,
+        ),
     }
-    return Font("dough", glyphs, spacing=spacing)
+    return Font("dough", glyphs, spacing=spacing, kerning={"Pu": -0.06})
