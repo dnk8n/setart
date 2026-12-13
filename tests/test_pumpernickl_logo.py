@@ -15,19 +15,32 @@ letters = importlib.import_module("setart_albums.pumpernickl_logo.letters")
 motifs = importlib.import_module("setart_albums.pumpernickl_logo.motifs")
 
 
-def test_renders_five_square_logos_and_a_sheet():
+def test_renders_the_finals_and_a_sheet():
     arts, _ = render(TEMPLATE, 1, scale=0.04)
     names = [f"{a.name}.{a.format}" for a in arts]
     assert names == [
-        "1-hofplatte.png",
-        "2-fachwerk.png",
         "3-sauerteig.png",
-        "4-alufolie.png",
-        "5-strichcode.png",
+        "6-etikett.png",
+        "6-etikett-transparent.png",
+        "8-scheunenfete.png",
         "sheet.jpg",
     ]
-    for art in arts[:5]:
+    for art in arts[:4]:
         assert art.size == (120, 120)
+    cut = arts[2].frames[0]
+    assert cut.shape == (120, 120, 4)
+    assert cut[0, 0, 3] == 0 and cut[60, 60, 3] == 1  # clear corners, solid label
+
+
+def test_renders_round_one():
+    arts, _ = render(TEMPLATE, 1, {"designs": "1,2,3,4,5", "sheet": "false"}, scale=0.04)
+    assert [a.name for a in arts] == [
+        "1-hofplatte",
+        "2-fachwerk",
+        "3-sauerteig",
+        "4-alufolie",
+        "5-strichcode",
+    ]
 
 
 def test_one_design_at_a_time():
@@ -36,7 +49,7 @@ def test_one_design_at_a_time():
 
 
 def test_round_two_drafts():
-    arts, _ = render(TEMPLATE, 1, {"designs": "6,7"}, scale=0.04)
+    arts, _ = render(TEMPLATE, 1, {"designs": "6,7", "transparent": "false"}, scale=0.04)
     assert [f"{a.name}.{a.format}" for a in arts] == [
         "6-etikett.png",
         "7-teigplatte.png",

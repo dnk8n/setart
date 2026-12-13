@@ -44,16 +44,16 @@ def wordmark(top_size: float = 0.225, bottom_size: float = 0.30):
     return [lettering.Placed(g.glyph, g.x, g.y + dy, g.size, g.angle, g.slant) for g in placed]
 
 
-def contours(d: np.ndarray, pitch: float = 0.034) -> np.ndarray:
-    """Colour bands outside the shape whose distance is ``d``, cycling through BANDS and
-    getting wider as they travel out, like dough proving."""
+def contours(d: np.ndarray, pitch: float = 0.034, bands=BANDS) -> np.ndarray:
+    """Colour bands outside the shape whose distance is ``d``, cycling through ``bands``
+    and getting wider as they travel out, like dough proving."""
     t = np.where(d > 0, (np.maximum(d, 0) / pitch) ** 0.8, 0.0).astype(np.float32)
     k = np.floor(t).astype(np.int64)
     f = t - k
     gy, gx = np.gradient(t)
     aa = np.clip(np.hypot(gx, gy), 1e-4, 1.0)
     edge = np.clip((f - (1 - aa)) / aa, 0, 1)
-    pal_arr = np.asarray(BANDS, dtype=np.float32)
+    pal_arr = np.asarray(bands, dtype=np.float32)
     n = len(pal_arr)
     img = pal_arr[k % n] * (1 - edge[..., None]) + pal_arr[(k + 1) % n] * edge[..., None]
     return img.astype(np.float32)

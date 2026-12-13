@@ -38,6 +38,18 @@ New pieces: `motifs.hallenhaus` (the pack's farmhouse), `motifs.hedge`, `motifs.
 (cream groove highlights, can rise from behind a line), `motifs.barcode_wave` and
 `wear.weather` (mottled ink, worn flecks, scratches, creases, grime and grain).
 
+## Finals
+
+Dean picked the original **Sauerteig (3)** and **Etikett (6)** for production, then
+asked for one more, wild design from everything so far:
+
+| # | Name | Idea | Where |
+| --- | --- | --- | --- |
+| 8 | Scheunenfete (barn party) | "Pumpern" is German for thumping. The pack's farmhouse throws a party at night: a record rises over the horizon like an eclipsed sun, its bass rippling through the sky in Sauerteig's melting bands; lasers fan out of the gable, the roofline and hedges glow in neon, the barn door stands open on dancers, the crowd in front has its hands up, and the name hangs over it all as a neon sign. | `scheunenfete.py` |
+
+`uv run setart render pumpernickl-logo` renders the three finals (3, 6 and 8) at 3000 x
+3000, a cut-out of the Etikett label with a transparent background, and a contact sheet.
+
 ## Ingredients from the pack
 
 | Pack | In the logos | Where |
@@ -54,18 +66,23 @@ New pieces: `motifs.hallenhaus` (the pack's farmhouse), `motifs.hedge`, `motifs.
 
 ## Outputs
 
-* `1-hofplatte.png` … `5-strichcode.png`: 3000 x 3000 lossless PNG masters.
+* `<n>-<name>.png`: 3000 x 3000 lossless PNG masters, by default the finals
+  `3-sauerteig.png`, `6-etikett.png` and `8-scheunenfete.png`.
+* `6-etikett-transparent.png`: the label cut out on a transparent background
+  (`--set transparent=false` to skip it).
 * `sheet.jpg`: all rendered logos on one contact sheet, for review.
 
 ## Rendering
 
 ```bash
-uv run setart render pumpernickl-logo                      # round 1, all five, full size
+uv run setart render pumpernickl-logo                      # the finals: 3, 6 and 8
+uv run setart render pumpernickl-logo --set designs=1,2,3,4,5    # round 1
 uv run setart render pumpernickl-logo --set designs=6,7    # the round-2 drafts
 uv run setart render pumpernickl-logo --scale 0.25         # quick previews
 uv run setart render pumpernickl-logo --set designs=2,5    # only some of them
 uv run setart render pumpernickl-logo --set size=1000      # e.g. avatar size
 ```
 
-The seed only changes the hand-made details (shrubs, foil creases, how the sourdough
-contours melt), never the lettering. Seed 0 was the first pick.
+The seed only changes the hand-made details (hedges, foil creases, how the contours
+melt, the wear on the print, the lasers and the crowd), never the lettering. Seed 0 is
+the pick for every final.

@@ -74,7 +74,7 @@ manifest records the environment alongside each hash.
 | Album | Description |
 | --- | --- |
 | [kosi_bay_friends](albums/kosi_bay_friends/brief.md) | Psychedelic abstract dusk over Kosi Bay; four city sound waves. SoundCloud cover. |
-| [pumpernickl_logo](albums/pumpernickl_logo/brief.md) | Five 1:1 logos for the artist Pumpernickl, after a pack of pumpernickel bread. |
+| [pumpernickl_logo](albums/pumpernickl_logo/brief.md) | 1:1 logos for the artist Pumpernickl, after a pack of pumpernickel bread: three finals plus the earlier rounds. |
 
 ## License
 

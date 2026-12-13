@@ -1,9 +1,10 @@
-"""6 · Etikett (label): the round-2 badge, a weathered vintage label.
+"""6 · Etikett (label): a weathered vintage label, one of the finals.
 
 Built from Dean's notes on round 1 and the two reference images he liked: a worn, printed
 label (black rim, cream keyline, orange field), a record half risen behind the name, the
 farmhouse drawn closer to the pack's own, round-lobed hedges, and a small barcode that
-swells like a waveform and still scans as PUMPERNICKL.
+swells like a waveform and still scans as PUMPERNICKL. Returns the label's coverage as
+well, for a cut-out on a transparent background.
 """
 
 from __future__ import annotations
@@ -97,4 +98,4 @@ def render(seeds: Seeds, w: int, h: int, p) -> np.ndarray:
     label = S.fill(outer, px)
     edge = np.clip(1 - np.abs(outer + 0.03) / 0.05, 0, 1)
     wear.weather(img, seeds.child("wear"), x, y, mask=label, edge=edge)
-    return img
+    return img, label

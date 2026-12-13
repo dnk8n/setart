@@ -317,13 +317,18 @@ def window(x, y, x0: float, y0: float, x1: float, y1: float) -> tuple[slice, sli
     return slice(r0, r1), slice(c0, c1)
 
 
-def hallenhaus(img, x, y, px, cx, ground, width, *, walls=pal.CREAM, beams=pal.BLACK, halo=None):
+def hallenhaus(
+    img, x, y, px, cx, ground, width, *, walls=pal.CREAM, beams=pal.BLACK, halo=None, door=None
+):
     """The farmhouse on the pack, more faithfully: a Low German hall house seen gable-on,
     its wide, low roof reaching nearly to the ground, the whole gable a grid of
     half-timbered panels clipped by the roof, a big barn door with a shallow arch and a
     cross, four-pane windows either side and a post on the ridge. ``width`` is the span
     of the roof; the house is 0.4 of that tall. ``halo`` is an optional (colour, width)
-    keyline around it."""
+    keyline around it. ``walls`` and ``door`` may be colours or whole images (e.g. light
+    falling off); with ``door`` set the barn door stands open, filled with it.
+
+    Returns the door opening as (x0, top, x1, ground), for drawing what is inside."""
     W = width
     H, eave, over = 0.40 * W, 0.095 * W, 0.055 * W
     timber = 0.0135 * W
@@ -335,6 +340,10 @@ def hallenhaus(img, x, y, px, cx, ground, width, *, walls=pal.CREAM, beams=pal.B
     pad = 0.05 * W
     rows, cols = window(x, y, cx - W / 2 - pad, apex - post_h - pad, cx + W / 2 + pad, ground + pad)
     X, Y, sub = x[rows, cols], y[rows, cols], img[rows, cols]
+    if np.ndim(walls) == 3:
+        walls = walls[rows, cols]
+    if door is not None and np.ndim(door) == 3:
+        door = door[rows, cols]
 
     silhouette = S.union(
         S.polygon(X, Y, [(cx - W / 2, ground - eave), (cx, apex), (cx + W / 2, ground - eave)]),
@@ -375,7 +384,7 @@ def hallenhaus(img, x, y, px, cx, ground, width, *, walls=pal.CREAM, beams=pal.B
     chord = (door_x1 - door_x0) / 2
     sag = 0.4 * pitch_y
     arch_r = (chord * chord + sag * sag) / (2 * sag)
-    door = S.union(
+    opening = S.union(
         S.box(X, Y, door_x0, door_top, door_x1, ground),
         S.intersect(S.circle(X, Y, cx, door_top - sag + arch_r, arch_r), Y - door_top),
     )
@@ -399,7 +408,10 @@ def hallenhaus(img, x, y, px, cx, ground, width, *, walls=pal.CREAM, beams=pal.B
                         panels = np.minimum(panels, S.box(X, Y, a0, b0, a1, b1))
                 continue
             panels = np.minimum(panels, S.box(X, Y, x0, y0, x1, y1))
-    paint(sub, S.fill(S.intersect(panels, inner, timber - door), px), walls)
+    paint(sub, S.fill(S.intersect(panels, inner, timber - opening), px), walls)
+    if door is not None:
+        paint(sub, S.fill(opening + timber * 0.2, px), door)
+        return door_x0, door_top - sag, door_x1, ground
 
     # The cross of the barn door's leaves.
     bar = 0.0085 * W
@@ -416,7 +428,7 @@ def hallenhaus(img, x, y, px, cx, ground, width, *, walls=pal.CREAM, beams=pal.B
         ),
     )
     paint(sub, S.fill(cross, px), walls)
-    return img
+    return door_x0, door_top - sag, door_x1, ground
 
 
 def cloud_sdf(rng, x, y, cx, ground, width, height, bump):
@@ -424,8 +436,12 @@ def cloud_sdf(rng, x, y, cx, ground, width, height, bump):
     a string of round bumps about ``bump`` in radius."""
     a, b = width / 2, height
     n = max(4, int(round(np.pi * (a + b) / 2 / (bump * 1.45))))
-    d = S.box(x, y, cx - a * 0.75, ground - b * 0.5, cx + a * 0.75, ground)
-    d = np.minimum(d, S.circle(x, y, cx, ground - b * 0.42, min(a, b) * 0.6))
+    # The core: a half ellipse just inside the ring of bump centres, so that every point
+    # inside the clump is deep inside something and the inset green has no holes.
+    ca, cb = max(a - bump * 1.05, a * 0.3), max(b - bump * 1.05, b * 0.3)
+    th = np.linspace(0, np.pi, 25)
+    core = [(cx - ca * np.cos(t), ground - cb * np.sin(t)) for t in th]
+    d = S.polygon(x, y, [*core, (cx + ca, ground + bump), (cx - ca, ground + bump)])
     for i in range(n):
         th = np.pi * (i + rng.uniform(0.3, 0.7)) / n
         r = bump * rng.uniform(0.75, 1.3) * (0.8 + 0.3 * np.sin(th))
@@ -436,15 +452,27 @@ def cloud_sdf(rng, x, y, cx, ground, width, height, bump):
 
 
 def hedge(
-    img, rng, x, y, px, x0, x1, ground, height, *, line, fill_rgb=pal.LEAF, line_rgb=pal.BLACK
+    img,
+    rng,
+    x,
+    y,
+    px,
+    x0,
+    x1,
+    ground,
+    height,
+    *,
+    line,
+    fill_rgb=pal.LEAF,
+    line_rgb=pal.BLACK,
+    glow=None,
 ):
     """A hedge on ``ground`` between ``x0`` and ``x1``, after the printed cartoon bushes
     Dean liked: overlapping clumps with bumpy rims inside one heavy black silhouette, the
     green inset from it and parted between clumps by thin dark creases."""
     width = x1 - x0
-    rows, cols = window(
-        x, y, x0 - height * 0.1, ground - height * 1.1, x1 + height * 0.1, ground + line
-    )
+    pad = height * 0.1 if glow is None else max(height * 0.1, glow[1] * 5)
+    rows, cols = window(x, y, x0 - pad, ground - height - pad, x1 + pad, ground + line)
     X, Y, sub = x[rows, cols], y[rows, cols], img[rows, cols]
     # A tall clump behind, lower ones in front of it at either end.
     t = rng.uniform(0.42, 0.58)
@@ -458,17 +486,24 @@ def hedge(
     below = Y - ground
     # The black spreads a little beyond the bumps and the green shrinks inside each one,
     # so the outline is smooth outside and notched inside.
-    paint(sub, S.fill(np.maximum(S.union(*sdfs) - line * 0.35, below), px), line_rgb)
+    outline_sdf = np.maximum(S.union(*sdfs) - line * 0.35, below)
+    if glow is not None:  # (colour, radius, strength): light spilling round the outline
+        glow_rgb, radius, strength = glow
+        o = np.maximum(outline_sdf, 0)
+        halo = np.exp(-o / radius) * np.clip(1 - o / (radius * 5), 0, 1) * strength * (Y < ground)
+        sub += halo[..., None] * np.asarray(glow_rgb, dtype=np.float32)
+    paint(sub, S.fill(outline_sdf, px), line_rgb)
     crease_w = line * 0.6
     earlier = None
     for d, (_, _, ch) in zip(sdfs, clumps, strict=True):
         g = np.maximum(d + line * 0.65, below + line * 0.5)
         paint(sub, S.fill(g, px), fill_rgb)
         if earlier is not None:
-            # Only the top of a front clump shows as a crease over the clump behind it.
-            top = Y - (ground - ch * 0.5)
-            crease = np.maximum(np.abs(g) - crease_w / 2, np.maximum(earlier, top))
-            paint(sub, S.fill(crease, px), line_rgb)
+            # Only the top of a front clump shows as a crease over the clump behind it,
+            # tapering away down its sides.
+            taper = np.clip((ground - ch * 0.42 - Y) / (ch * 0.3), 0, 1)
+            crease = np.maximum(np.abs(g) - crease_w / 2 * taper, earlier)
+            paint(sub, S.fill(crease, px) * (taper > 0), line_rgb)
         earlier = g if earlier is None else np.minimum(earlier, g)
     return img
 
@@ -512,9 +547,14 @@ def vinyl(
     for side in (-1, 1):
         off = np.mod(ang - (-np.pi / 2 + side * centre[k]) + np.pi, 2 * np.pi) - np.pi
         taper = np.maximum(taper, np.clip(1 - (off / spread[k]) ** 2, 0, 1))
+    on_disc = S.fill(rad - r * 0.97, px) * S.fill(label_r * 1.06 - rad, px)
+    # Faint grooves all round, then the highlights, fading out where they get thinner
+    # than a pixel so no hairline is left behind.
+    fine = np.abs(np.mod(rad - r0 + pitch / 4, pitch / 2) - pitch / 4)
+    paint(sub, S.fill(fine - r * 0.0018, px) * on_disc * show * 0.16, shine_rgb)
     half = widths[k] * 0.5 * np.sqrt(taper)
-    shine = np.clip((half - dist) / px + 0.5, 0, 1) * S.fill(rad - r * 0.97, px)
-    paint(sub, shine * show, shine_rgb)
+    shine = np.clip((half - dist) / px + 0.5, 0, 1) * np.clip(half / px * 2, 0, 1)
+    paint(sub, shine * on_disc * show, shine_rgb)
     paint(sub, S.fill(rad - label_r, px) * show, label_rgb)
     paint(sub, S.fill(rad - label_r * 0.13, px) * show, pal.BLACK)
     return img
