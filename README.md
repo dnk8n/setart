@@ -36,17 +36,31 @@ uv run setart render summer-haze --scale 0.25
 Then edit `albums/summer_haze/__init__.py`, and write down what the brief means visually
 in `albums/summer_haze/brief.md`.
 
+## A cover for a track
+
+A cover can be drawn from a track's own arrangement: every family of instruments a sheet of
+cut paper, the track's rhythm at the light. Describe the track in a small JSON file, or let a
+music tool do it ([mph](https://github.com/dnk8n/music-production-harness) does):
+
+```bash
+uv run setart new acid-clave --track acid-clave.json
+uv run setart render acid-clave --seed 0 --seed 1 --seed 2 --scale 0.25
+```
+
+[docs/TRACKS.md](docs/TRACKS.md) explains the file and what the cover shows.
+
 ## How it is organised
 
 ```
 src/setart/
   core/        contracts: Template, RenderContext, Seeds, Artefact, exporters, loader
-  blocks/      reusable building blocks: noise, colour, compositing, shapes, lettering, post effects
+  blocks/      reusable building blocks: noise, colour, compositing, shapes, lettering, paper, post effects
+  track/       covers drawn from a track's arrangement: the score, the palettes, the two scenes
   cli.py       setart list | info | new | render
 albums/
   kosi_bay_friends/   one folder per album: bespoke code, palette and brief
 tests/         every album is automatically checked for determinism
-docs/          CONTRIBUTING.md: how humans and AI extend the framework
+docs/          CONTRIBUTING.md: how humans and AI extend the framework; TRACKS.md: track covers
 ```
 
 * **Core** is small and stable. It defines what a template is and how output is written.
