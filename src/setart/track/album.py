@@ -80,6 +80,11 @@ def write(described: Described, slug: str, albums: Path, seed: int = 0) -> Path:
     return folder
 
 
+def is_from_track(folder: Path) -> bool:
+    """Whether an album is one that ``write`` made, which it may write again."""
+    return (folder / "track.py").is_file()
+
+
 def as_code(track: Track) -> str:
     """A track as the module that makes it again, formatted as ``ruff format`` would."""
     lines = [

@@ -180,6 +180,25 @@ def test_an_album_is_not_written_over_unless_asked(tmp_path):
     assert "bpm=130.0" in (albums / "acid_clave" / "track.py").read_text(encoding="utf-8")
 
 
+def test_an_album_made_by_hand_is_never_replaced(tmp_path):
+    albums = tmp_path / "albums"
+    assert main(["--albums", str(albums), "new", "night-bus"]) == 0
+    before = (albums / "night_bus" / "__init__.py").read_text()
+    with pytest.raises(SystemExit, match="wasn't made from a track"):
+        main(
+            [
+                "--albums",
+                str(albums),
+                "new",
+                "night-bus",
+                "--track",
+                described(tmp_path),
+                "--replace",
+            ]
+        )
+    assert (albums / "night_bus" / "__init__.py").read_text() == before
+
+
 def test_a_track_that_cannot_be_drawn_leaves_no_album(tmp_path):
     with pytest.raises(SystemExit, match="tempo"):
         main(

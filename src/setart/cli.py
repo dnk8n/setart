@@ -116,6 +116,8 @@ def cmd_new(args: argparse.Namespace) -> int:
     path = Path(args.albums) / slug.replace("-", "_")
     if path.exists() and not (args.track and args.replace):
         raise SystemExit(f"{path} already exists")
+    if path.exists() and not album.is_from_track(path):
+        raise SystemExit(f"{path} wasn't made from a track, so --replace leaves it alone")
     if args.track:
         return _new_from_track(args, slug)
     path.mkdir(parents=True)
@@ -167,7 +169,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--seed", type=int, default=0, help="with --track: the cover picked, for the brief"
     )
     new.add_argument(
-        "--replace", action="store_true", help="with --track: write over an album of that name"
+        "--replace",
+        action="store_true",
+        help="with --track: write over an earlier one of that name",
     )
     new.set_defaults(func=cmd_new)
 
