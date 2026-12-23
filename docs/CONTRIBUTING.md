@@ -24,6 +24,7 @@ handed a brief. Read it fully before writing code.
 | --- | --- |
 | Something only this cover needs (its palette, motifs, composition) | `albums/<album>/` |
 | A generic technique a second album could reuse (a noise type, a blend mode, an SDF) | `src/setart/blocks/` |
+| A palette, a scene or a letter for covers drawn from a track (see [TRACKS.md](TRACKS.md)) | `src/setart/track/`, never the album: its `track.py` is written by `setart new --track` |
 | A change to what a template is, how output is written, or the CLI | `src/setart/core/` or `cli.py` (rare, keep it small) |
 | A named output size or platform constraint | `src/setart/core/targets.py` |
 
