@@ -249,8 +249,7 @@ TRACK = Track(
                 "b": "X---------X-----",
                 "c": "X--------------.",
             },
-            ".*64 a b a c a b a c a b a c a b a c .*56 a b a c a b a c a b a c a b a c "
-            ".*24",
+            ".*64 a b a c a b a c a b a c a b a c .*56 a b a c a b a c a b a c a b a c .*24",
         ),
         Voice(
             "keys",
