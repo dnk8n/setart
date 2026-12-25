@@ -13,14 +13,15 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterable
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from .score import Section, Track, TrackError, Voice
 
-WIDTH = 76  # characters of an order on one line, so that the module fits in 100 columns
+LINE = 100  # columns of a line of code, as pyproject.toml has it
+WIDTH = 76  # characters on each line of a text that is too long for one
 
 
 @dataclass(frozen=True)
@@ -103,47 +104,65 @@ def as_code(track: Track) -> str:
     ]
     if track.key:
         lines.append(f"    key={_text(track.key)},")
-    if track.sections:
-        lines.append("    sections=(")
-        lines += [f"        Section({_text(s.name)}, {s.bars})," for s in track.sections]
-        lines.append("    ),")
+    sections = [f"Section({_text(s.name)}, {s.bars})," for s in track.sections]
+    alone = f"    sections=({''.join(sections)}),"
+    if len(sections) == 1 and _fits(alone):
+        lines.append(alone)
+    elif sections:
+        lines += ["    sections=(", *(f"        {section}" for section in sections), "    ),"]
     lines.append("    voices=(")
     for voice in track.voices:
-        lines += [f"        {line}" for line in _voice_code(voice)]
+        lines += _voice_code(voice)
     lines += ["    ),", ")", ""]
     return "\n".join(lines)
 
 
 def _argument(name: str, value: str) -> list[str]:
-    """``name=value``, in brackets over several lines when it is long."""
-    pieces = _wrapped(value)
-    if len(pieces) == 1:
-        return [f"    {name}={_text(value)},"]
-    return [f"    {name}=(", *(f"        {_text(piece)}" for piece in pieces), "    ),"]
+    """``name=value``, in brackets when it is too long for one line."""
+    line = f"    {name}={_text(value)},"
+    if _fits(line):
+        return [line]
+    return [f"    {name}=(", *_lines(value, " " * 8), "    ),"]
 
 
-def _voice_code(voice: Voice) -> Iterable[str]:
-    yield "Voice("
-    yield f"    {_text(voice.name)},"
-    yield f"    {_text(voice.family)},"
-    yield "    {"
-    for name, bar in voice.patterns.items():
-        yield f"        {_text(name)}: {_text(bar)},"
-    yield "    },"
-    pieces = _wrapped(" ".join(voice.order.split()))
-    if len(pieces) == 1:
-        yield f"    {_text(pieces[0])},"
-    else:
-        for i, piece in enumerate(pieces):
-            yield f"    {_text(piece)}" + ("," if i == len(pieces) - 1 else "")
-    yield "),"
+def _voice_code(voice: Voice) -> list[str]:
+    bars = (f"{_text(name)}: {_text(bar)}," for name, bar in voice.patterns.items())
+    return [
+        "        Voice(",
+        f"            {_text(voice.name)},",
+        f"            {_text(voice.family)},",
+        "            {",
+        *(f"                {bar}" for bar in bars),
+        "            },",
+        *_lines(" ".join(voice.order.split()), " " * 12, ","),
+        "        ),",
+    ]
+
+
+def _lines(text: str, indent: str, end: str = "") -> list[str]:
+    """A text as one string where it fits on a line, because ``ruff format`` would join its
+    pieces, and otherwise in pieces of a line each."""
+    pieces = [text] if _fits(f"{indent}{_text(text)}{end}") else _wrapped(text)
+    *others, last = (f"{indent}{_text(piece)}" for piece in pieces)
+    return [*others, last + end]
+
+
+def _fits(line: str) -> bool:
+    return _columns(line) <= LINE
+
+
+def _columns(text: str) -> int:
+    """How wide a text is: 夜 takes two columns, and an accent that stands alone none."""
+    wide = sum(unicodedata.east_asian_width(char) in ("W", "F") for char in text)
+    unseen = sum(unicodedata.category(char) in ("Mn", "Me", "Cf") for char in text)
+    return len(text) + wide - unseen
 
 
 def _wrapped(text: str) -> list[str]:
     """The text in pieces short enough for a line each, broken after spaces."""
     pieces, line = [], ""
     for word in text.split(" "):
-        if line and len(line) + len(word) + 1 > WIDTH:
+        if line and _columns(f"{line} {word}") > WIDTH:
             pieces.append(line + " ")
             line = word
         else:

@@ -45,7 +45,8 @@ Conventions: images are `(H, W, 3)` `float32` in `[0, 1]`; scalar fields are `(H
 4. Expose the knobs a person would want to tune as fields on `Params`, with defaults.
 5. Preview with `--scale 0.25` across a few seeds; make sure seeds give variety, not noise.
 6. Render full size and check the platform constraints (e.g. SoundCloud: 2MB JPEG).
-7. Run `uv run pytest` and `uv run ruff check .`. New albums are tested automatically.
+7. Run `uv run pytest` and `uv run pre-commit run --all-files`. New albums are tested
+   automatically.
 
 ## Text without font files
 
@@ -57,10 +58,25 @@ alphabets to copy from. Pass `margin` to `lettering.sdf` unless an effect needs 
 far from the ink: it is much faster. Declare each glyph's `width`, `top` and `bottom` so
 they contain all of its ink; the album tests check this.
 
+## Hooks that keep the code tidy
+
+CI refuses code that `ruff` would write differently. Two hooks put that right for you:
+
+* **On your machine**, `uv run pre-commit install`, once per clone, runs them on every commit.
+  When they change something the commit stops: look at it, `git add` it and commit again.
+  `uv run pre-commit run --all-files` runs them on everything.
+* **On a pull request**, [pre-commit.ci](https://pre-commit.ci) runs the same hooks and pushes
+  what they fix as a commit. From a fork it can do so while "Allow edits by maintainers" is
+  ticked. Run `git pull` before you go on.
+
+What they can't fix they point out, and CI's own lint check has the last word. The hooks have
+the `ruff` that is in `uv.lock`. After `uv lock --upgrade-package ruff`, put its number in
+`.pre-commit-config.yaml` too: a test compares them.
+
 ## Checklist before opening a pull request
 
 - [ ] `uv run pytest -q` passes, including the cross-process determinism test.
-- [ ] `uv run ruff check .` and `uv run ruff format --check .` pass.
+- [ ] `uv run pre-commit run --all-files` passes: the lint checks that CI runs.
 - [ ] No binary or asset files added; `out/` is not committed.
 - [ ] `brief.md` explains how each idea in the brief maps to code.
 - [ ] Generic code added to `blocks/` has a test.
