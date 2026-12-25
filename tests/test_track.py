@@ -147,6 +147,17 @@ def test_the_brief_says_what_is_what_and_which_seed_was_picked(tmp_path):
     assert "render acid-clave --seed 4" in brief
 
 
+def assert_passes_the_lint_checks(folder):
+    for args in (["check"], ["format", "--check"]):
+        ran = subprocess.run(
+            [sys.executable, "-m", "ruff", *args, "--config", str(ROOT / "pyproject.toml"), folder],
+            capture_output=True,
+            text=True,
+            cwd=ROOT,
+        )
+        assert ran.returncode == 0, ran.stdout + ran.stderr
+
+
 def test_an_album_is_code_that_passes_this_repository_s_own_checks(tmp_path):
     hard = {
         "title": 'He said "no" \\ then danced, and danced, and danced, and danced, until the last '
@@ -157,17 +168,28 @@ def test_an_album_is_code_that_passes_this_repository_s_own_checks(tmp_path):
         ],
     }
     folder = album.write(album.read(json.dumps({**SONG, **hard})), "9-lives", tmp_path)
-    for args in (["check"], ["format", "--check"]):
-        ran = subprocess.run(
-            [sys.executable, "-m", "ruff", *args, "--config", str(ROOT / "pyproject.toml"), folder],
-            capture_output=True,
-            text=True,
-            cwd=ROOT,
-        )
-        assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert_passes_the_lint_checks(folder)
     template = loader.load("9-lives", tmp_path)
     assert template.track.title == hard["title"]
     assert template.track.voices[0].played() == [FOUR, CLAVE] * 48
+
+
+def test_an_album_passes_them_whatever_the_length_of_its_texts(tmp_path):
+    """``ruff format`` joins a text in pieces that fits on one line. Acid Clave had one: an
+    order of 78 characters, so the pull request with its cover failed its checks."""
+    for length in range(60, 110):
+        times = 16 if length % 2 == 0 else 1
+        order = "a " * ((length - 3) // 2) + f"a*{times}"
+        bars = (length - 3) // 2 + times
+        voices = [{**SONG["voices"][0], "order": order}]
+        for script, word in (("latin", "la "), ("kanji", "夜 ")):
+            title = (word * length)[: length - 1] + "x"
+            assert len(title) == len(order) == length
+            alone = [{"name": "all of it", "bars": bars}]
+            changes = {"title": title, "bars": bars, "sections": alone, "voices": voices}
+            described = album.read(json.dumps({**SONG, **changes}))
+            album.write(described, f"{script}-{length}", tmp_path)
+    assert_passes_the_lint_checks(tmp_path)
 
 
 def test_an_album_is_not_written_over_unless_asked(tmp_path):
