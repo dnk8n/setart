@@ -46,6 +46,11 @@ def load(album: str | Path, root: Path = DEFAULT_ALBUMS_DIR) -> type[Template]:
         parent.__path__ = []
         sys.modules["setart_albums"] = parent
     module_name = f"setart_albums.{path.name}"
+    cached = sys.modules.get(module_name)
+    if cached is not None and Path(cached.__file__ or "").parent.resolve() != path:
+        # Same folder name under a different root: forget the old album and its modules.
+        for name in [n for n in sys.modules if n == module_name or n.startswith(module_name + ".")]:
+            del sys.modules[name]
     if module_name in sys.modules:
         module = sys.modules[module_name]
     else:
